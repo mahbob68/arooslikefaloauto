@@ -1,0 +1,49 @@
+name: MyDot Active Explore & Follow-Back Bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mydot-active-explore-bot
+  cancel-in-progress: false
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run MyDot Active Bot
+        env:
+          MYDOT_USER: ${{ secrets.MYDOT_USER }}
+          MYDOT_PASS: ${{ secrets.MYDOT_PASS }}
+          MAX_RUN_MINUTES: "225"
+          ACTIVE_MAX_HOURS: "48"
+          POST_MAX_AGE_HOURS: "48"
+          UNFOLLOW_AFTER_DAYS: "3"
+          UNFOLLOW_CHECK_INTERVAL_HOURS: "6"
+          MIN_DELAY: "5.0"
+          MAX_DELAY: "12.0"
+        run: python mydot_active_bot.py
+
+      - name: Save History & Records
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in followed_records.json liked_dots.txt unfollowed_no_followback.txt follow_stats.json active_bot_state.json; do
+            if [ -f "$f" ]; then
+              git add "$f"
+            fi
+          done
+          git diff --staged --quiet || (git commit -m "Update MyDot active bot records" && git pull --rebase && git push)
